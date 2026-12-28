@@ -32,14 +32,11 @@ export function addUse(used, { type, message, origin, item, other = false }) {
   return [...used, { m: message, i: item, ...(type === "attack" ? { r: message } : {}), ...(other ? { o: true } : {}) }];
 }
 
-/** The uses that still stand: deleting a card or a roll made by mistake gives the attack back. */
-export function standing(used, exists) {
-  return used.filter((entry) => exists(entry.m)).map((entry) => {
-    if (!entry.r || exists(entry.r)) return entry;
-    const { r, ...rest } = entry;
-    return rest;
-  });
-}
+/**
+ * The uses that still stand: deleting the card or the roll of a mistaken attack gives it back. Rolling again from a card
+ * whose roll was deleted is then a new use.
+ */
+export const standing = (used, exists) => used.filter((entry) => exists(entry.m) && (!entry.r || exists(entry.r)));
 
 /** The multiattack's own attacks in order, and whether the creature's action went to something else instead. */
 export function tally(used) {

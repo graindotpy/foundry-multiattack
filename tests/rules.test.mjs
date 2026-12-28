@@ -24,9 +24,18 @@ test("deleting the message gives the attack back", () => {
   let used = addUse([], { type: "usage", message: "m1", item: "claw" });
   used = addUse(used, { type: "attack", message: "m2", origin: "m1", item: "claw" });
   assert.deepEqual(standing(used, (id) => id !== "m1"), []);
-  // Only the roll is gone: rolling again from the card isn't another attack.
-  used = addUse(standing(used, (id) => id !== "m2"), { type: "attack", message: "m3", origin: "m1", item: "claw" });
-  assert.deepEqual(tally(used).items, ["claw"]);
+  // Only the roll is gone: it comes back too, and rolling again from the card counts once.
+  const undone = standing(used, (id) => id !== "m2");
+  assert.deepEqual(undone, []);
+  assert.deepEqual(tally(addUse(undone, { type: "attack", message: "m3", origin: "m1", item: "claw" })).items, ["claw"]);
+});
+
+test("of several attacks from one card, each can be given back", () => {
+  let used = addUse([], { type: "usage", message: "m1", item: "ray" });
+  for (const message of ["m2", "m3", "m4"]) used = addUse(used, { type: "attack", message, origin: "m1", item: "ray" });
+  assert.equal(used.length, 3);
+  assert.equal(standing(used, (id) => id !== "m2").length, 2);
+  assert.equal(standing(used, (id) => id !== "m3").length, 2);
 });
 
 test("an action spent on something else first ends the multiattack", () => {
