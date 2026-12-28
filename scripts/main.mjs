@@ -8,7 +8,7 @@ import { refresh, watchArgon } from "./argon.mjs";
 import { eventCard, turnCard, whisper } from "./cards.mjs";
 import { openEditor, save } from "./editor.mjs";
 import { MOD, baseActor, castersOf, combatOf, featuresOf, isMonster, matchOf, multiattacksOf, plannedIds, usedThisTurn } from "./model.mjs";
-import { addUse, concerns, countUse, feetBetween, footprint, groupNotes, hurtMoments } from "./rules.mjs";
+import { addUse, concerns, countUse, feetBetween, footprint, groupNotes, hurtMoments, isDead } from "./rules.mjs";
 
 const SETTINGS = ["multiattack", "highlight", "turns", "events"];
 const isActiveGM = () => game.user === game.users.activeGM;
@@ -64,6 +64,9 @@ Hooks.on("updateCombat", (combat, changed, options) => {
 });
 
 const isUp = (combatant) => !!combatant?.actor && !combatant.defeated && (combatant.actor.system.attributes?.hp?.value ?? 1) > 0;
+/** An aura is about whoever is down as well: only the dead are left out, and an NPC the GM marked as defeated. */
+const isGone = ({ actor, defeated }) => (defeated && actor.type !== "character") || isDead({ type: actor.type, important: actor.system.traits?.important,
+  hp: actor.system.attributes?.hp?.value, failures: actor.system.attributes?.death?.failure, statuses: actor.statuses });
 
 async function onTurn(combat, { ended, started, round }) {
   if (setting("events")) {
@@ -92,7 +95,7 @@ function notesFor(actor, moments, { name, other = null, applies = () => true }) 
 
 /** Auras and the like: another creature starts or ends its turn near a monster. */
 function nearNotes(combat, mover, moment) {
-  if (!isUp(mover)) return [];
+  if (!mover?.actor || isGone(mover)) return [];
   return combat.combatants.contents.flatMap((holder) => {
     if (holder === mover || !isUp(holder) || !isMonster(holder.actor)) return [];
     // "Any creature" is its own side too: the GM decides who is really affected.
