@@ -200,7 +200,7 @@ try {
     const at = async (name, x, y) => (await game.actors.getName(name).getTokenDocument({ x: x * 100, y: y * 100 })).toObject();
     const tokens = await scene.createEmbeddedDocuments("Token", [await at("MP Hero", 10, 10), await at("MP Abomination", 13, 10), await at("MP Oddity", 25, 10)]);
     const combat = await Combat.create({ scene: scene.id, active: true });
-    await combat.createEmbeddedDocuments("Combatant", tokens.map((t, i) => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actorId, initiative: [20, 15, 10][i] })));
+    await combat.createEmbeddedDocuments("Combatant", tokens.map(t => ({ tokenId: t.id, sceneId: scene.id, actorId: t.actorId, initiative: { "MP Hero": 20, "MP Abomination": 15, "MP Oddity": 10 }[t.name] })));
     await combat.activate();
   });
   await page.waitForTimeout(2000);
@@ -292,13 +292,19 @@ try {
   // Argon asks for a target first.
   await page.waitForTimeout(800);
   await run(() => game.combat.combatants.find(c => c.name === "MP Hero").token.object.setTarget(true, { releaseOthers: true }));
-  for ( let i = 0; i < 3; i++ ) {
-    const dialog = page.locator("dialog.roll-configuration button[data-action='normal'], .application.roll-configuration button[data-action='normal'], .roll-configuration button[data-action='normal']").first();
-    try { await dialog.waitFor({ timeout: 4000 }); await dialog.click(); await page.waitForTimeout(800); } catch { break; }
-  }
+  // The roll window can reach past the bottom of the screen, so its button is pressed from the page.
+  const rolled = await run(async () => {
+    const isAttack = m => m.type === "attack" && m.getAssociatedItem()?.name === "Cleaver";
+    for ( let i = 0; i < 20; i++ ) {
+      await mp.wait(500);
+      if ( game.messages.some(isAttack) ) return true;
+      document.querySelector('.roll-configuration button[data-action="normal"]')?.click();
+    }
+    return false;
+  });
   await page.waitForTimeout(1000);
   const one = await run(MOD => ({ small: mp.squares(), used: game.combat.flags[MOD]?.turn?.used, types: game.messages.contents.slice(-3).map(m => m.type) }), MOD);
-  check("one attack from the bar, with its roll, counts once", clicked && same(one.small, { sword: "allowed 1", anchor: "allowed 1", bones: "swap 2" }), JSON.stringify(one));
+  check("one attack from the bar, with its roll, counts once", clicked && rolled && same(one.small, { sword: "allowed 1", anchor: "allowed 1", bones: "swap 2" }), JSON.stringify({ rolled, ...one }));
   await shot("3-after-one-cleaver");
   // The swap as the big button: pick the set it's in.
   await run(async () => {
