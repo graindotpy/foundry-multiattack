@@ -20,11 +20,18 @@ test("auras: whose side is it?", () => {
     "Each creature that ends its turn in the Emanation takes 5 damage.",
     "Any creature other than an undead that starts its turn within 10 feet takes 5 damage.",
     "At the start of each creature's turn, it takes 5 damage.",
-    "Any creature that starts its turn within 10 feet of the abomination takes 5 damage. Its allies regain 5 Hit Points."]) assert.equal(whom(text), "all", text);
+    "Any creature that starts its turn within 10 feet of the abomination takes 5 damage. Its allies regain 5 Hit Points.",
+    "Any creature, including its allies, that starts its turn within 10 feet of the abomination takes 5 damage.",
+    "Each creature within 10 feet of the abomination or one of its allies that starts its turn there takes 5 damage.",
+    "When an enemy dies, any creature that starts its turn within 10 feet takes 5 damage.",
+    "Any creature that does not have an ally within 5 feet when it starts its turn takes 5 damage.",
+    "Any non-hostile creature that starts its turn within 10 feet takes 5 damage."]) assert.equal(whom(text), "all", text);
   for (const text of ["Any enemy that starts its turn within 10 feet of the abomination takes 5 damage.",
     "Each hostile creature that ends its turn within 10 feet takes 5 damage.",
     "Any creature hostile to the abomination that starts its turn within 10 feet takes 5 damage.",
     "Any creature other than its allies that starts its turn within 10 feet takes 5 damage.",
+    "Any creature that isn't an ally and starts its turn within 10 feet takes 5 damage.",
+    "Enemies that start their turn within 10 feet take 5 damage.",
     "At the start of each enemy's turn, it takes 5 damage."]) assert.equal(whom(text), "enemies", text);
   assert.equal(whom("Each ally that starts its turn within 10 feet of the abomination regains 5 Hit Points."), "allies");
   assert.equal(whom("Any enemy that starts its turn within 10 feet takes 5 damage. Any creature that ends its turn there is Poisoned."), "all");

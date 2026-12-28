@@ -123,14 +123,19 @@ function subject(before, self) {
   return "other";
 }
 
-/** Which side the creature in these words is on, seen from the monster: "any enemy that" is not "any creature that". */
+/**
+ * Which side the creature in these words is on, seen from the monster: "any enemy that" is not "any creature that".
+ * Anything unclear is "all": that only adds a whisper, while a wrong side hides one.
+ */
 function sideOf(words) {
-  const ALLY = "all(?:y|ies)|allied|friendly";
   // "Any creature other than its allies", "each creature that isn't an ally"
-  if (new RegExp(`\\b(?:other than|except(?: for)?|besides|not|isn't|aren't) (?:[\\w'-]+ ){0,3}?(?:${ALLY})\\b`).test(words)) return "enemies";
-  const last = [...words.matchAll(new RegExp(`\\b(?:(?:hostile|friendly|allied) (?:to \\w+ )?)?${SOMEONE}(?: (?:that (?:is|are) )?(?:hostile|friendly|allied)\\b)?`, "g"))].at(-1)?.[0] ?? "";
-  if (/\b(?:enem|hostile|foe|opponent)/.test(last)) return "enemies";
-  return new RegExp(`\\b(?:${ALLY})\\b`).test(last) ? "allies" : "all";
+  if (/\b(?:other than|except(?: for)?|besides|(?:is|are)(?:n't| not)) (?:(?:an?|any|its|his|her|their|the monster's) )?(?:all(?:y|ies)|(?:allied|friendly) creatures?)\b/.test(words)) return "enemies";
+  // Only "any enemy", "each hostile creature" and the like. "Including its allies" and "or one of its allies" are asides.
+  const sides = [...words.matchAll(new RegExp(`(?:^|\\b(?:any|each|every|all|an?|another)(?: of (?:its|his|her|their))? )(?:[\\w-]+ ){0,2}?${SOMEONE}\\b(?: (?:that (?:is|are) )?(?:hostile|friendly|allied)\\b)?`, "g"))]
+    .map(([who]) => (/\bnon-?/.test(who) ? "all"
+      : /\b(?:enem|hostile|foe|opponent)/.test(who) ? "enemies"
+        : /\b(?:all(?:y|ies)|allied|friendly)\b/.test(who) ? "allies" : "all"));
+  return sides.length && sides.every((side) => side === sides[0]) ? sides[0] : "all";
 }
 
 function readRange(text) {
