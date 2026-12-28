@@ -47,7 +47,7 @@
 .gsma-editor .gsma-preview p { margin: 2px 0; }
 .gsma-editor .gsma-off-row { flex-wrap: nowrap; }
 .gsma-editor .gsma-off-row label { flex: 1; }
-.gsma-editor .gsma-off-row .form-fields { flex: 0 0 auto; }
+.gsma-editor .gsma-off-row .form-fields { flex: 0 0 auto; width: auto; }
 .gsma-editor .gsma-feature-row label { display: flex; align-items: center; gap: 6px; }
 .gsma-editor .gsma-feature-row img { width: 24px; height: 24px; border: none; object-fit: cover; }
 .gsma-editor .gsma-feature-row input[type="number"] { flex: 0 0 60px; }

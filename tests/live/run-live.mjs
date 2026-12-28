@@ -384,6 +384,12 @@ try {
   await page.waitForTimeout(300);
   const partial = await editor.locator(".gsma-preview").innerText();
   await shot("5-editor");
+  const row = await run(() => {
+    const at = e => e.getBoundingClientRect();
+    const [app, label, box] = [".gsma-editor", ".gsma-off-row label", ".gsma-off-row input"].map(q => at(document.querySelector(q)));
+    return { inside: box.width > 0 && box.right <= app.right, sameLine: box.top < label.bottom && box.bottom > label.top, height: Math.round(label.height) };
+  });
+  check("the tick box sits beside its label, inside the window", row.inside && row.sameLine && row.height < 45, JSON.stringify(row));
   await page.fill(".gsma-editor [name=wording]", "It makes three Flail attacks.");
   const whole = await editor.locator(".gsma-preview").innerText();
   check("the window reads the wording as it's typed", /3 × Flail/.test(partial) && /bonk/i.test(partial) && /3 × Flail/.test(whole) && !/bonk/i.test(whole), JSON.stringify({ partial, whole }));
