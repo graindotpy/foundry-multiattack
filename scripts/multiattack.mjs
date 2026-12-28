@@ -13,7 +13,7 @@ import { baseName, markItems } from "./text.mjs";
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const NUMBER = `(?:${Object.keys(NUMBERS).join("|")}|\\d+)`;
 const FILLER = new Set(["melee", "ranged", "weapon", "weapons", "spell", "other", "of", "its", "his", "her", "their", "the", "different",
-  "additional", "more", "separate", "such", "or", "and", "more", "extra", "single", "natural", "with"]);
+  "additional", "more", "separate", "such", "or", "and", "extra", "single", "natural", "with"]);
 
 const toNumber = (word) => NUMBERS[word] ?? (/^\d+$/.test(word ?? "") ? Number(word) : null);
 
@@ -32,7 +32,9 @@ export function readMultiattack(html, items) {
     if (trade) options.push(...options.map((option) => tradeSlots(option, trade)).filter(Boolean));
     const ways = main ? readWays(main, context) : [];
     if (!ways.length) continue;
-    const startsAnother = /^(or|otherwise|alternatively|if not|in [\w ]+ form)\b/.test(sentence);
+    const startsAnother = /^(or|otherwise|alternatively|if not|in [\w ]+ form)\b/.test(sentence)
+      // "While bloodied, it makes three Claw attacks instead": not on top of the others. "Instead of" was read as a swap.
+      || /\binstead\b/.test(main);
     if (!options.length) options = ways;
     else if (startsAnother) options.push(...ways);
     else options = options.flatMap((option) => ways.map((way) => [...option, ...way]));

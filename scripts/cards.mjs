@@ -66,9 +66,10 @@ async function multiattackSection(actor) {
  * The card for the start of a creature's turn, or null when there's nothing to tell.
  * @param {object} options
  * @param {boolean} options.first      The first turn of this kind of creature in the fight: include everything else to know.
+ * @param {object} options.turn        The turn the card is for, { combat, combatant, round }, so its button resets no other.
  * @param {boolean} options.repeat     Another copy already had its turn this round: only what matters right now.
  */
-export async function turnCard(actor, { name = actor.name, multiattack = true, features = true, first = false, repeat = false } = {}) {
+export async function turnCard(actor, { name = actor.name, multiattack = true, features = true, first = false, repeat = false, turn = {} } = {}) {
   const multi = multiattack ? await multiattackSection(actor) : "";
   const all = features ? featuresOf(actor) : [];
   const at = (moment) => all.filter((feature) => !feature.automated && feature.when.includes(moment));
@@ -86,7 +87,7 @@ export async function turnCard(actor, { name = actor.name, multiattack = true, f
     rest.length ? `<section><h3>${L("Card.First")}</h3>${await list(rest, foldedFeature)}</section>` : ""
   ];
   const buttons = [
-    multi ? button("reset", "fa-rotate-left", L("Card.StartOver")) : "",
+    multi ? button("reset", "fa-rotate-left", L("Card.StartOver"), turn) : "",
     button("edit", "fa-pen", L("Card.Edit"), { uuid: baseActor(actor).uuid }),
     game.modules.get(NOTES)?.api?.has?.(actor) ? button("notes", "fa-book-open", L("Card.Notes"), { uuid: actor.uuid }) : ""
   ];

@@ -326,6 +326,12 @@ try {
   check("after the last attack nothing is allowed", same(count.last, { sword: "spent", anchor: "spent", bones: "spent" }), JSON.stringify(count.last));
   await shot("4-bar-spent");
   await closeUp("4b-bar-spent-close");
+  const old = await run(async () => {
+    const buttons = [...document.querySelectorAll('#chat [data-gsma="reset"]')];
+    if ( buttons.length < 2 ) return false;
+    buttons[0].click(); await mp.wait(800); return true;
+  });
+  check("Start count over on an older card leaves this turn's count alone", old && same(await run(() => mp.squares()), count.last));
   // "Start count over" on the turn's card.
   await page.evaluate(() => { ui.sidebar.toggleExpanded(true); ui.sidebar.changeTab?.("chat", "primary"); });
   await page.locator('#chat [data-gsma="reset"], .chat-log [data-gsma="reset"]').last().click();

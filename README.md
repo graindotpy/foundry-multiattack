@@ -43,7 +43,8 @@ shares it. Features that ICC Automation already rolls are only listed on the fir
 `game.modules.get("grainserver-monster-prompts").api`:
 
 - `read(actor)`: the multiattacks as read (with `status` "read", "partial" or "unread") and when each feature is shown.
-- `setWording(actor, text)`: read the multiattack from this text instead of the sheet. Empty goes back to the sheet.
+- `setWording(actor, text)`: read the multiattack from this text instead of the sheet. Empty goes back to the
+  sheet. It also turns the multiattack back on if it was turned off for that creature.
 - `setFeature(actor, itemId, { when, range })`: when to show a feature (see `MOMENTS` in `features.mjs`, or "auto").
 - `edit(actor)`: open the window.
 

@@ -75,6 +75,14 @@ test("if ... otherwise ... gives two ways", () => {
   assert.equal(show(plan), "3 Shadow Bolt? | 3 Paralyzing Touch/Frostbolt");
 });
 
+test("a sentence that ends in instead is another way, not more attacks", () => {
+  for (const second of ["If it is bloodied, it makes three Claw attacks instead.", "While bloodied, it instead makes three Claw attacks."]) {
+    const plan = read(`It makes two Claw attacks. ${second}`, "Claw");
+    assert.equal(show(plan), "2 Claw | 3 Claw?");
+    assert.deepEqual(left(plan), { Claw: 3 });
+  }
+});
+
 test("one more for each step, up to a maximum", () => {
   const plan = read("The ooze makes one Pseudopod attack and can make one additional Pseudopod attack for each size category it is larger than Medium (maximum of three additional attacks).", "Pseudopod");
   assert.equal(show(plan), "1 Pseudopod, 3 Pseudopod?");

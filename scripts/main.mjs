@@ -46,7 +46,10 @@ Hooks.once("ready", () => {
 
 // Whose turn it was, for each encounter, so it's known who just finished.
 const lastTurn = new Map();
-Hooks.on("deleteCombat", (combat) => lastTurn.delete(combat.id));
+Hooks.on("deleteCombat", (combat) => {
+  lastTurn.delete(combat.id);
+  for (const key of hurtShown.keys()) if (key.startsWith(`${combat.id}|`)) hurtShown.delete(key);
+});
 
 Hooks.on("updateCombat", (combat, changed, options) => {
   if (!("turn" in changed) && !("round" in changed)) return;
@@ -73,7 +76,8 @@ async function onTurn(combat, { ended, started, round }) {
   const id = baseActor(started.actor).id;
   const met = combat.flags[MOD]?.met?.[id];
   const card = await turnCard(started.actor, {
-    name: started.name, multiattack: setting("multiattack"), features: setting("turns"), first: met === undefined, repeat: met === round
+    name: started.name, multiattack: setting("multiattack"), features: setting("turns"), first: met === undefined, repeat: met === round,
+    turn: { combat: combat.id, combatant: started.id, round }
   });
   if (met !== round && game.combats.has(combat.id)) await combat.update({ [`flags.${MOD}.met.${id}`]: round });
   if (card) await whisper(card, { token: started.token, actor: started.actor, kind: "turn" });
@@ -146,7 +150,7 @@ Hooks.on("dnd5e.damageActor", (actor, changes) => {
   }));
 });
 
-// Fires only for whoever rolls, before the roll's window opens: the moment to remember advantage.
+// Fires only for whoever rolls, as the roll's window opens: the moment to remember advantage.
 Hooks.on("dnd5e.preRollSavingThrow", (config) => {
   const actor = config.subject;
   if (!game.user.isGM || !setting("events") || !isMonster(actor)) return;
@@ -193,14 +197,16 @@ const ACTIONS = {
     const actor = await fromUuid(uuid);
     if (actor) game.modules.get("grainserver-monster-notes")?.api?.open?.(actor);
   },
-  reset: async () => {
-    const combat = game.combats.find((entry) => entry.started && isMonster(entry.combatant?.actor) && usedThisTurn(entry).length);
-    if (combat) await setUsed(combat, []);
+  // Only for the turn the card was sent for: an old card must not clear another creature's count.
+  reset: async ({ combat: id, combatant, round }) => {
+    const combat = game.combats.get(id);
+    if (combat?.combatant?.id === combatant && combat.round === Number(round)) await queue(() => setUsed(combat, []));
   }
 };
 
 Hooks.on("renderChatMessageHTML", (message, html) => {
-  if (!message.flags[MOD]?.card || !game.user.isGM) return;
+  // The buttons act with the GM's rights, so only on cards that a GM's client sent.
+  if (!message.flags[MOD]?.card || !message.author?.isGM || !game.user.isGM) return;
   for (const element of html.querySelectorAll("[data-gsma]")) {
     element.addEventListener("click", (event) => {
       event.preventDefault();
