@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addUse, countNames, countUse, feetBetween, footprint, groupNotes, hurtMoments, momentsOf, plannedId, standing, tally } from "../scripts/rules.mjs";
+import { addUse, concerns, countNames, countUse, feetBetween, footprint, groupNotes, hurtMoments, isDead, momentsOf, plannedId, standing, tally } from "../scripts/rules.mjs";
 import { MOMENTS } from "../scripts/features.mjs";
 
 test("a card and the roll made from it are one attack", () => {
@@ -90,9 +90,27 @@ test("copies of one creature share a note", () => {
 
 test("the GM's choice wins over the text", () => {
   const read = { when: ["hurt"], range: 10 };
-  assert.deepEqual(momentsOf(read, null), { when: ["hurt"], range: 10 });
-  assert.deepEqual(momentsOf(read, { when: "auto", range: 30 }), { when: ["hurt"], range: 30 });
-  assert.deepEqual(momentsOf(read, { when: "never" }), { when: ["never"], range: 10 });
+  assert.deepEqual(momentsOf(read, null), { when: ["hurt"], range: 10, whom: "all" });
+  assert.deepEqual(momentsOf(read, { when: "auto", range: 30 }), { when: ["hurt"], range: 30, whom: "all" });
+  assert.deepEqual(momentsOf(read, { when: "never" }), { when: ["never"], range: 10, whom: "all" });
+});
+
+test("down isn't dead", () => {
+  const none = new Set(), dead = new Set(["dead"]), out = new Set(["unconscious"]);
+  assert.equal(isDead({ type: "character", hp: 0, statuses: none }), false);
+  assert.equal(isDead({ type: "character", hp: 0, failures: 2, statuses: out }), false);
+  assert.equal(isDead({ type: "character", hp: 0, failures: 3, statuses: out }), true);
+  assert.equal(isDead({ type: "character", hp: 0, statuses: dead }), true);
+  assert.equal(isDead({ type: "npc", hp: 0, statuses: none }), true);
+  assert.equal(isDead({ type: "npc", hp: 0, statuses: out }), false);
+  assert.equal(isDead({ type: "npc", important: true, hp: 0, statuses: none }), false);
+  assert.equal(isDead({ type: "npc", hp: 5, statuses: none }), false);
+  assert.equal(isDead({ type: "vehicle", hp: undefined, statuses: undefined }), false);
+});
+
+test("whose turn an aura is about", () => {
+  assert.deepEqual(["all", "enemies", "allies"].map((whom) => [concerns(whom, true), concerns(whom, false)]), [[true, true], [false, true], [true, false]]);
+  assert.equal(momentsOf({ when: ["nearStart"], range: 10, whom: "enemies" }, { range: 30 }).whom, "enemies");
 });
 
 test("every text the module asks for exists, and none is left over", () => {

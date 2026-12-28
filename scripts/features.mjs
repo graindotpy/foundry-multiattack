@@ -31,13 +31,14 @@ export function isPassive(item) {
  * When to show a feature.
  * @param {{name: string, description: string, activations?: string[], range?: number}} feature
  * @param {string} [creature]  The creature's name: "the abomination" in its own text is itself.
- * @returns {{when: string[], range: number|null}}
+ * @returns {{when: string[], range: number|null, whom: "all"|"enemies"|"allies"}}  `whom` is whose turns nearStart and nearEnd are about.
  */
 export function classify(feature, creature = "") {
   // What's in brackets never decides anything, and "any creature (other than a mephit) that…" reads worse with it.
   const text = plainText(feature.description).toLowerCase().replace(/\s*\([^()]*\)/g, "").replace(/\bautomation:.*$/, "");
   const self = selfPattern(creature);
   const when = new Set();
+  const whom = new Set();
   let range = null;
 
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
@@ -46,18 +47,24 @@ export function classify(feature, creature = "") {
     // Whose turn starts or ends? "Any creature that starts its turn within 5 feet" is someone else's.
     for (const match of sentence.matchAll(/\b(starts?|begins?|ends?) (?:its|their|his|her|a|the) turns?\b/g)) {
       const start = !match[1].startsWith("end");
-      if (about(match.index) === "other") when.add(start ? "nearStart" : "nearEnd");
+      if (about(match.index) === "other") {
+        when.add(start ? "nearStart" : "nearEnd");
+        whom.add(sideOf(sentence.slice(0, match.index)));
+      }
       else if (start) when.add("turnStart");
       // "It takes damage if it ends its turn inside an object" is a warning for the turn, not a thing that happens.
       else when.add(/\bif [^.,]*$/.test(sentence.slice(0, match.index)) ? "turn" : "turnEnd");
     }
-    for (const match of sentence.matchAll(/\b(start|beginning|end) of (?:each of |every one of |every |each )?(its|their|his|her|the monster's|(?:the |a |an |another |any |each |that )?[\w' -]*?'s?) (?:first |next |subsequent |own |other )*turns?\b/g)) {
+    for (const match of sentence.matchAll(/\b(start|beginning|end) of (?:each of |every one of )?(its|their|his|her|the monster's|(?:the |a |an |another |any |each |every |that )?[\w' -]*?'s?) (?:first |next |subsequent |own |other )*turns?\b/g)) {
       const start = match[1] !== "end";
       const owner = match[2];
       const before = sentence.slice(0, match.index);
       if (/\b(until|before) the $|\bby the $/.test(before)) continue; // how long something lasts, not when it happens
-      if (/^(?:a|an|another|any|each|that|the) /.test(owner) && !self.test(owner)) {
-        if (new RegExp(`\\b${SOMEONE}`).test(owner.replace(/'s?$/, ""))) when.add(start ? "nearStart" : "nearEnd");
+      if (/^(?:a|an|another|any|each|every|that|the) /.test(owner) && !self.test(owner)) {
+        if (new RegExp(`\\b${SOMEONE}`).test(owner.replace(/'s?$/, ""))) {
+          when.add(start ? "nearStart" : "nearEnd");
+          whom.add(sideOf(owner));
+        }
         continue;
       }
       // "The target repeats the save at the end of each of its turns" is the target's business.
@@ -93,7 +100,7 @@ export function classify(feature, creature = "") {
   // Told at the very moment it matters, so not on every turn as well.
   if (when.size > 1 && ["turnStart", "turnEnd", "nearStart", "nearEnd", "hurt", "death"].some((moment) => when.has(moment))) when.delete("turn");
   if (!when.size) when.add("first");
-  return { when: MOMENTS.filter((moment) => when.has(moment)), range };
+  return { when: MOMENTS.filter((moment) => when.has(moment)), range, whom: whom.size === 1 ? [...whom][0] : "all" };
 }
 
 function selfPattern(creature) {
@@ -114,6 +121,21 @@ function subject(before, self) {
   // "Each creature within 5 feet of the monster" is still about the creature.
   if (own > other && !/\b(?:of|from|to|by|near|around|against|with|at|see|sees|hear|hears) $/.test(before.slice(0, own))) return "self";
   return "other";
+}
+
+/**
+ * Which side the creature in these words is on, seen from the monster: "any enemy that" is not "any creature that".
+ * Anything unclear is "all": that only adds a whisper, while a wrong side hides one.
+ */
+function sideOf(words) {
+  // "Any creature other than its allies", "each creature that isn't an ally"
+  if (/\b(?:other than|except(?: for)?|besides|(?:is|are)(?:n't| not)) (?:(?:an?|any|its|his|her|their|the monster's) )?(?:all(?:y|ies)|(?:allied|friendly) creatures?)\b/.test(words)) return "enemies";
+  // Only "any enemy", "each hostile creature" and the like. "Including its allies" and "or one of its allies" are asides.
+  const sides = [...words.matchAll(new RegExp(`(?:^|\\b(?:any|each|every|all|an?|another)(?: of (?:its|his|her|their))? )(?:[\\w-]+ ){0,2}?${SOMEONE}\\b(?: (?:that (?:is|are) )?(?:hostile|friendly|allied)\\b)?`, "g"))]
+    .map(([who]) => (/\bnon-?/.test(who) ? "all"
+      : /\b(?:enem|hostile|foe|opponent)/.test(who) ? "enemies"
+        : /\b(?:all(?:y|ies)|allied|friendly)\b/.test(who) ? "allies" : "all"));
+  return sides.length && sides.every((side) => side === sides[0]) ? sides[0] : "all";
 }
 
 function readRange(text) {

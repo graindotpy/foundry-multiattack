@@ -99,8 +99,21 @@ export function hurtMoments({ before, after, max }) {
   return moments;
 }
 
+/**
+ * Whether a creature is dead, not just down. Characters (and NPCs marked as important) lie at 0 hit points until a third
+ * failed death save. Any other NPC dies at 0, unless it was knocked unconscious.
+ */
+export function isDead({ type, important = false, hp, failures = 0, statuses }) {
+  if (statuses?.has("dead")) return true;
+  if ((hp ?? 1) > 0) return false;
+  return type === "character" || important ? failures >= 3 : !statuses?.has("unconscious");
+}
+
+/** Whether a feature about "all" creatures, "enemies" or "allies" is about a creature on this side. */
+export const concerns = (whom, sameSide) => (whom === "enemies" ? !sameSide : whom === "allies" ? sameSide : true);
+
 /** The moments to show a feature at: the GM's own choice, or what was read from its text. */
 export function momentsOf(read, choice) {
   const picked = choice?.when && choice.when !== "auto";
-  return { when: picked ? [choice.when] : read.when, range: choice?.range || read.range || null };
+  return { when: picked ? [choice.when] : read.when, range: choice?.range || read.range || null, whom: read.whom ?? "all" };
 }

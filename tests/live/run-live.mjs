@@ -242,6 +242,43 @@ try {
   const back = await run(async () => { const n = game.messages.size; await game.combat.previousTurn(); await mp.wait(1200); return mp.cards(n).length; });
   check("going back a turn says nothing", back === 0, String(back));
 
+  phase = "own side";
+  const ownSide = await run(async () => {
+    const token = name => game.combat.combatants.find(c => c.name === name).token;
+    const oddity = token("MP Oddity"), abomination = token("MP Abomination");
+    const { x, y } = oddity;
+    const turn = async () => { await mp.goTo("MP Abomination"); return (await mp.next()).filter(c => c.kind === "event").map(c => c.text); };
+    const away = await turn();
+    await oddity.update({ x: abomination.x + 200, y: abomination.y }, { animate: false });
+    const near = await turn();
+    const item = abomination.actor.items.getName("Reeking Corpse"), text = item.system.description.value;
+    await item.update({ "system.description.value": text.replace("any creature", "any enemy") });
+    const enemies = await turn();
+    await mp.goTo("MP Abomination");
+    const hero = (await mp.goTo("MP Hero")).filter(c => c.kind === "event").map(c => c.text);
+    await item.update({ "system.description.value": text });
+    await oddity.update({ x, y }, { animate: false });
+    return { same: oddity.disposition === abomination.disposition, away, near, enemies, hero };
+  });
+  const corpseFor = (name, texts) => texts.some(t => new RegExp(`${name} starts its turn near MP Abomination`).test(t) && /Reeking Corpse/.test(t));
+  check("a creature on the monster's own side brings the aura's text too", ownSide.same && corpseFor("MP Oddity", ownSide.near), JSON.stringify(ownSide));
+  check("its own side out of range brings nothing", !ownSide.away.some(t => /Reeking/.test(t)), JSON.stringify(ownSide.away));
+  check("an aura that names enemies leaves its own side out, and still brings a hero's", !ownSide.enemies.some(t => /Reeking/.test(t)) && corpseFor("MP Hero", ownSide.hero), JSON.stringify(ownSide));
+
+  phase = "down and dead";
+  const fallen = await run(async () => {
+    const actor = mp.actor("MP Hero");
+    const turn = async () => (await mp.goTo("MP Hero")).filter(c => c.kind === "event").map(c => c.text);
+    await actor.update({ "system.attributes.hp.value": 0 });
+    const down = await turn();
+    await actor.update({ "system.attributes.death.failure": 3 });
+    const dead = await turn();
+    await actor.update({ "system.attributes.hp.value": 40, "system.attributes.death.failure": 0 });
+    return { down, dead };
+  });
+  check("a hero at 0 hit points still brings the aura's text", corpseFor("MP Hero", fallen.down), JSON.stringify(fallen));
+  check("a dead hero doesn't", !fallen.dead.some(t => /Reeking/.test(t)), JSON.stringify(fallen));
+
   phase = "out of range";
   const far = await run(async () => {
     const hero = game.combat.combatants.find(c => c.name === "MP Hero").token;

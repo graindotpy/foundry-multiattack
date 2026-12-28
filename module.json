@@ -2,7 +2,7 @@
   "id": "grainserver-monster-prompts",
   "title": "[Grainserver] Monster Prompts",
   "description": "Whispers the GM what a monster's multiattack allows and which of its features matter right now, and marks the attacks it has left on Argon - Combat HUD.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "authors": [{ "name": "graindotpy" }],
   "compatibility": { "minimum": "14", "verified": "14.371", "maximum": "14" },
   "relationships": {
