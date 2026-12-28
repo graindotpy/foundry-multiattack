@@ -47,7 +47,7 @@ The marks are a guide. Nothing stops you from attacking more often.
 
 You also get a whisper with the feature's text when:
 
-- another creature starts or ends its turn inside a monster's aura. This includes creatures on the monster's own side and characters at 0 hit points, but not the dead, so you decide who is really affected. Only when the feature's text says enemies (or allies) is the other side left out. Height isn't measured
+- another creature starts or ends its turn inside a monster's aura. This includes creatures on the monster's own side and characters at 0 hit points, so you decide who is really affected. Only when the feature's text says enemies (or allies) is the other side left out. The dead are skipped: characters after a third failed death save or with the Dead condition, and other NPCs at 0 hit points unless they're important or have the Unconscious condition. Height isn't measured
 - a monster is hurt and has a feature that answers it, once a round
 - a monster falls to half its hit points or to 0, and something happens then
 - a monster makes a saving throw and has something that helps, such as Magic Resistance
