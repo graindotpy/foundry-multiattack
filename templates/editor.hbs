@@ -1,0 +1,33 @@
+<section class="gsma-editor-body">
+  <fieldset>
+    <legend>{{localize "GSMA.Editor.Multiattack"}}</legend>
+    {{#if sheet}}<p class="gsma-sheet"><strong>{{localize "GSMA.Editor.OnSheet"}}</strong> {{sheet}}</p>{{/if}}
+    <div class="form-group stacked">
+      <label for="gsma-wording">{{localize "GSMA.Editor.Wording"}}</label>
+      <textarea id="gsma-wording" name="wording" rows="3" placeholder="{{localize "GSMA.Editor.Placeholder"}}">{{wording}}</textarea>
+      <p class="hint">{{localize "GSMA.Editor.WordingHint"}}</p>
+    </div>
+    <div class="gsma-preview-box"><strong>{{localize "GSMA.Editor.Preview"}}</strong><div class="gsma-preview">{{{preview}}}</div></div>
+    <div class="form-group">
+      <label for="gsma-off">{{localize "GSMA.Editor.Off"}}</label>
+      <div class="form-fields"><input type="checkbox" id="gsma-off" name="off" {{checked off}}></div>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>{{localize "GSMA.Editor.Features"}}</legend>
+    {{#if features}}
+    <p class="hint">{{localize "GSMA.Editor.FeaturesHint"}}</p>
+    {{#each features}}
+    <div class="form-group gsma-feature-row">
+      <label><img src="{{img}}" alt=""> {{name}}{{#if automated}} <em>{{localize "GSMA.Card.Automated"}}</em>{{/if}}</label>
+      <div class="form-fields">
+        <select name="when.{{id}}" aria-label="{{localize "GSMA.Editor.When" name=name}}">
+          {{#each moments}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+        <input type="number" name="range.{{id}}" value="{{range}}" min="0" step="5" placeholder="{{readRange}}" aria-label="{{localize "GSMA.Editor.Range" name=name}}" data-tooltip="GSMA.Editor.RangeHint">
+      </div>
+    </div>
+    {{/each}}
+    {{else}}<p class="hint">{{localize "GSMA.Editor.NoFeatures"}}</p>{{/if}}
+  </fieldset>
+</section>

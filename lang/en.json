@@ -1,0 +1,79 @@
+{
+  "GSMA": {
+    "Or": "or",
+    "Menu": "Monster Prompts",
+    "Settings": {
+      "multiattack": { "Name": "Whisper the multiattack", "Hint": "At the start of a monster's turn, whisper the GM what its multiattack allows." },
+      "highlight": { "Name": "Mark allowed attacks on Argon's bar", "Hint": "On a monster's turn, the attacks its multiattack still allows glow on Argon - Combat HUD, with how many are left. Only GMs see this." },
+      "turns": { "Name": "Remind me of features on a monster's turn", "Hint": "Add the features that matter on the monster's turn to the whisper. On its first turn, list everything else it has that isn't an action." },
+      "events": { "Name": "Remind me of features at other moments", "Hint": "Whisper a feature when it matters: a creature starts its turn in an aura, or the monster is hurt, makes a saving throw, drops to 0 hit points or ends its turn." }
+    },
+    "Card": {
+      "Turn": "{name}'s turn",
+      "Multiattack": "Multiattack",
+      "MultiattackOf": "Multiattack: {label}",
+      "Any": "any number of {names}",
+      "Sometimes": "{attack} <em>(sometimes)</em>",
+      "SwapAny": "Any attack can be swapped for {what}",
+      "SwapAnyOf": "Any {target} can be swapped for {what}",
+      "SwapSome": "{n} can be swapped for {what}",
+      "SwapSomeOf": "{n} {target} can be swapped for {what}",
+      "Partial": "Part of this couldn't be read, so the marks on the bar may miss something. Use Edit to put it in simpler words.",
+      "Unread": "This couldn't be read, so nothing is marked on the bar. Use Edit to put it in simpler words.",
+      "Uses": "{value} of {max} left",
+      "Now": "Now, at the start of its turn",
+      "During": "Keep in mind this turn",
+      "Later": "At the end of its turn: {names}",
+      "First": "Also good to know",
+      "Automated": "(rolled for you by ICC Automation)",
+      "Use": "Use",
+      "StartOver": "Start count over",
+      "Edit": "Edit",
+      "Notes": "How to play"
+    },
+    "Event": {
+      "turnEnd": "{name} ends its turn",
+      "nearStart": "{other} starts its turn near {name}",
+      "nearEnd": "{other} ends its turn near {name}",
+      "hurt": "{name} was hurt",
+      "bloodied": "{name} is at half its hit points or fewer",
+      "death": "{name} dropped to 0 hit points",
+      "save": "{name} makes a saving throw"
+    },
+    "Bar": { "Left": "{n} left in the multiattack", "Swap": "Can replace {n} of the multiattack's attacks" },
+    "When": {
+      "auto": "Automatic ({when})",
+      "turnStart": "Start of its turn",
+      "turnEnd": "End of its turn",
+      "turn": "Every turn, as a reminder",
+      "nearStart": "Another creature starts its turn nearby",
+      "nearEnd": "Another creature ends its turn nearby",
+      "hurt": "When it's hurt",
+      "bloodied": "When it reaches half hit points",
+      "death": "When it drops to 0 hit points",
+      "save": "When it makes a saving throw",
+      "first": "Once, on its first turn",
+      "never": "Never"
+    },
+    "Editor": {
+      "Title": "Monster Prompts: {name}",
+      "Multiattack": "Multiattack",
+      "OnSheet": "On the sheet:",
+      "Wording": "Your own wording",
+      "Placeholder": "Leave empty to use the sheet's text",
+      "WordingHint": "Use plain sentences with the attacks' names, such as \"It makes two Claw attacks and one Bite attack. It can replace one attack with a Tail attack.\"",
+      "Preview": "Read as:",
+      "Off": "Don't whisper or mark this creature's multiattack",
+      "Features": "Features that aren't actions",
+      "FeaturesHint": "Automatic goes by the feature's own text. The number is how close, in feet, another creature must be for the nearby moments.",
+      "NoFeatures": "This creature has no features other than actions.",
+      "NoMultiattack": "This creature has no multiattack. You can write one above.",
+      "Unread": "No attacks found. Use the attacks' names as they are on the sheet.",
+      "Unmatched": "Not found on the sheet: {words}",
+      "When": "When to show {name}",
+      "Range": "Distance for {name}, in feet",
+      "RangeHint": "Distance in feet, for the nearby moments",
+      "Save": "Save"
+    }
+  }
+}
