@@ -12,10 +12,14 @@ import { baseName, markItems } from "./text.mjs";
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const NUMBER = `(?:${Object.keys(NUMBERS).join("|")}|\\d+)`;
+const TIMES = { once: 1, twice: 2, thrice: 3 };
 const FILLER = new Set(["melee", "ranged", "weapon", "weapons", "spell", "other", "of", "its", "his", "her", "their", "the", "different",
   "additional", "more", "separate", "such", "or", "and", "extra", "single", "natural", "with"]);
 
-const toNumber = (word) => NUMBERS[word] ?? (/^\d+$/.test(word ?? "") ? Number(word) : null);
+/** "once", "twice", "three times" or a plain number. */
+const COUNT = `(?:${Object.keys(TIMES).join("|")}|${NUMBER})`;
+
+const toNumber = (word) => TIMES[word] ?? NUMBERS[word] ?? (/^\d+$/.test(word ?? "") ? Number(word) : null);
 
 export function readMultiattack(html, items) {
   const usable = items.filter((item) => !/multiattack/i.test(item.name));
@@ -27,7 +31,7 @@ export function readMultiattack(html, items) {
   let options = [];
   const swaps = [];
   for (const sentence of clean.split(/(?<!\d)\.(?!\d)|;|\.\s/).map((part) => part.trim()).filter(Boolean)) {
-    const { main, swap, trade } = readSwap(sentence, context);
+    const { main, swap, trade, insteadOf } = readSwap(sentence, context);
     if (swap) swaps.push(swap);
     if (trade) options.push(...options.map((option) => tradeSlots(option, trade)).filter(Boolean));
     const ways = main ? readWays(main, context) : [];
@@ -36,6 +40,12 @@ export function readMultiattack(html, items) {
       // "While bloodied, it makes three Claw attacks instead": not on top of the others. "Instead of" was read as a swap.
       || /\binstead\b/.test(main);
     if (!options.length) options = ways;
+    else if (insteadOf) {
+      // "Two Bite attacks instead of one" after two Claws: which attacks it is about is anyone's guess.
+      const before = new Set(options.flat().flatMap((slot) => slot.items));
+      if (!ways.flat().some((slot) => slot.items.some((id) => before.has(id)))) context.partial = true;
+      options.push(...options.flatMap((option) => ways.map((way) => recount(option, way, insteadOf))));
+    }
     else if (startsAnother) options.push(...ways);
     else options = options.flatMap((option) => ways.map((way) => [...option, ...way]));
   }
@@ -45,6 +55,13 @@ export function readMultiattack(html, items) {
 }
 
 const refsIn = (text, { refs }) => [...new Set([...text.matchAll(/§(\d+)§/g)].flatMap((match) => refs[match[1]]))];
+
+/**
+ * "It makes three Claw attacks instead of two": more of the same, where "one Bite attack instead of one attack" is a
+ * swap. The two counts have to belong together, with no other count or verb between them.
+ */
+const RAISED = new RegExp(`^(.*\\b(?:makes?|attacks?|strikes?) (${COUNT})\\b(?:(?!(?<!§)\\b(?:uses?|casts?|makes?|can|${COUNT})\\b)[^,])*?),?\\s*\\binstead of `
+  + `(?:the |its |his |her |their )?(?:usual |normal )?(${COUNT})(?: times?| attacks?)?$`);
 
 /** "It can replace one attack with X", "It can use X in place of one attack", "each of which it can replace with X". */
 function readSwap(sentence, context) {
@@ -63,6 +80,8 @@ function readSwap(sentence, context) {
     const swap = { max: each ? null : howMany(split[1]), items, for: target.length ? target : null };
     return { main: before.replace(/,?\s*\b(each|any|either) of which\b.*$/, ""), swap };
   }
+  const raised = RAISED.exec(sentence);
+  if (raised && toNumber(raised[2]) > toNumber(raised[3])) return { main: raised[1], insteadOf: toNumber(raised[3]) };
   const place = /^(.*?)\b(?:in place|instead) of\b(.*)$/.exec(sentence);
   if (place) {
     const items = refsIn(place[1], context);
@@ -89,6 +108,12 @@ function howMany(text) {
   return toNumber(word);
 }
 
+/** The option with the attack that `way` counts anew made that often; `way` alone when the option has no such attack. */
+function recount(option, way, before) {
+  const slot = way.length === 1 && option.find((candidate) => candidate.n === before && sameSet(candidate.items, way[0].items));
+  return slot ? option.map((candidate) => (candidate === slot ? way[0] : candidate)) : way;
+}
+
 function tradeSlots(option, { items, for: target, count }) {
   const slot = option.find((candidate) => candidate.n >= count && candidate.items.some((id) => target.includes(id)));
   if (!slot) return null;
@@ -99,7 +124,7 @@ function tradeSlots(option, { items, for: target, count }) {
 function readWays(sentence, context) {
   // "If it has a shortsword drawn, it can also make a shortsword attack": the attack is after the comma.
   const lead = /^(?:if|while|when|whenever)\b[^,]*,(.*)$/.exec(sentence);
-  const boundary = new RegExp(`,?\\s*-?\\s*\\bor (?=(?:(?:it|he|she|they|the [\\w' -]+?) )?(?:can |may |also )*(?:makes?|uses?|casts?|${NUMBER})\\b)`);
+  const boundary = new RegExp(`,?\\s*-?\\s*\\bor (?=(?:(?:it|he|she|they|the [\\w' -]+?) )?(?:can |may |also )*(?:makes?|uses?|casts?|(?:attacks?|strikes?) (?:with|${COUNT})|${COUNT})\\b)`);
   const ways = [];
   for (const part of (lead?.[1] ?? sentence).split(boundary)) {
     const [does, condition] = part.split(/,?\s*\bif (?!(?:it can|able|available|possible|they can|he can|she can)\b)/);
@@ -122,19 +147,24 @@ function splitForEach(text) {
 
 const TOKEN = new RegExp([
   "§(?<ref>\\d+)§",
-  `(?<limit>(?:only|no more than|up to) ${NUMBER} of (?:which|them|these|those)|${NUMBER} of (?:which|them|these|those) (?:can|must|may))`,
+  `(?<limit>(?:only|no more than|up to) ${NUMBER} of (?:which|them|these|those)|${NUMBER} of (?:which|them|these|those) (?:can|must|may)|(?:only|no more than|at most) (?:once|twice)(?= with\\b))`,
   "(?<any>\\d*d\\d+|as many|a number of|any number of)",
+  `(?<times>\\b(?:once|twice|thrice|${NUMBER} times?)\\b)`,
   // "DC 14" and "10 feet" count nothing.
   `(?<number>(?<!\\bdc )\\b${NUMBER}\\b(?!-| ?(?:feet|foot|ft|hit|hours?|minutes?|rounds?)\\b))`,
   "(?<article>\\ban?\\b(?=\\s*§\\d+§))",
-  "(?<times>\\b(?:once|twice|thrice)\\b)",
-  "(?<attack>\\battacks?\\b)",
+  // "Strikes twice" is an attack; any other strike is a name or a turn of phrase.
+  `(?<attack>\\battacks?\\b|\\bstrikes?\\b(?= ${COUNT}\\b))`,
   "(?<use>\\b(?:uses?|casts?)\\b)",
   "(?<using>\\busing\\b)",
   "(?<own>\\bwith (?:its|his|her|their)\\b|\\bto\\b(?= §))",
   "(?<word>[a-z][\\w'-]*)",
   "(?<mark>[,:-])"
 ].join("|"), "g");
+
+/** What comes just before "attacks" when it is what the creature does, not a word for the attacks it makes. */
+const DOER = /^(?:it|he|she|they|can|may|also|then)$/;
+const LINK = /^(?:and|or|[,:-])$/;
 
 function readSlots(text, context) {
   const groups = [];
@@ -161,7 +191,22 @@ function readSlots(text, context) {
     }
   };
 
-  for (const { groups: token, 0: raw } of text.matchAll(TOKEN)) {
+  // "It attacks twice", "the knight attacks with", "uses Howl and attacks twice"; but "two attacks", "a Claw attack twice".
+  const isVerb = (previous, rest) => {
+    if (!current || DOER.test(previous)) return true;
+    if (previous.startsWith("§")) return !!current.bare && new RegExp(`^\\s*${COUNT}\\b(?: times?)? with\\b`).test(rest);
+    // An item's name in the creature's own name: "the lantern keeper attacks".
+    if (current.bare) return true;
+    return (current.use || current.attack) && LINK.test(previous);
+  };
+
+  let last = "";
+  for (const { groups: token, 0: raw, index } of text.matchAll(TOKEN)) {
+    const previous = last;
+    const rest = text.slice(index + raw.length);
+    last = raw;
+    // "Only once with its Bite, and uses Roar": what follows with a count or a verb of its own isn't limited.
+    if (limit?.open && limit.ids.length && (token.use || token.times || token.number)) limit.open = false;
     if (token.ref !== undefined) {
       words = [];
       named = false;
@@ -172,18 +217,33 @@ function readSlots(text, context) {
         if (!current) open({ n: 1, bare: true });
         // "uses X and Y" is one of each.
         if (current.use && current.refs.length && current.lastWord === "and") open({ n: 1, use: true });
+        // "With its Glaive twice and its Lantern once": the first count is already given.
+        else if (current.closed) open({ n: 1, use: current.use, attack: !current.use });
         current.refs.push(ids);
         current.joins.push(current.lastWord);
       }
     } else if (token.limit) {
-      const count = toNumber(new RegExp(`\\b${NUMBER}\\b`).exec(token.limit)[0]);
+      const count = toNumber(new RegExp(`\\b${COUNT}\\b`).exec(token.limit)[0]);
       limit = { n: count, ids: [], open: true };
     } else if (token.any) open({ n: null });
     else if (token.number) open({ n: toNumber(token.number) });
-    else if (token.article) open({ n: 1 });
-    else if (token.times) { if (current) current.n = { once: 1, twice: 2, thrice: 3 }[token.times]; }
-    else if (token.attack) {
+    else if (token.article) {
+      // "Two attacks with a glaive" is still two.
+      if (previous !== "with" || !current?.attack || current.refs.length) open({ n: 1 });
+    } else if (token.times) {
+      const n = toNumber(token.times.split(" ")[0]);
+      if (current?.verb && !current.counted && !current.refs.length) Object.assign(current, { n, counted: true });
+      // "Twice with its Glaive and once with its Lantern": each count goes with the attack after it.
+      else if (/^\s*(?:with|using)\b/.test(rest)) open({ n, attack: true, counted: true });
+      // "A Bite attack twice", "uses Divine Surge twice": the count goes with the attack before it.
+      else if (current) Object.assign(current, { n, closed: true });
+    } else if (token.attack) {
       if (limit?.open) continue;
+      if (isVerb(previous, rest)) {
+        open({ n: 1, attack: true, verb: true });
+        named = false;
+        continue;
+      }
       if (current) {
         flush();
         current.attack = true;
@@ -201,6 +261,7 @@ function readSlots(text, context) {
       named = true;
     } else {
       if (!current) continue;
+      if (raw === "each" && previous === "with") current.each = true;
       if (raw === "melee" || raw === "ranged") current.kind = raw;
       if (raw === "and" || raw === "or") {
         if (named) flush();
@@ -225,14 +286,20 @@ function looseMatch(words, items) {
 
 function toSlots(groups, limit, combination, context) {
   const slots = [];
-  const detailed = groups.some((group) => !group.use && group.refs.length);
-  for (const group of groups) {
-    if (group.unknown || (group.bare && !group.attack)) continue;
+  // Not an attack: an item's name in passing ("flails about"), or "attacks" with neither a count nor a name.
+  const passing = (group) => (group.bare && !group.attack && !group.closed) || (group.verb && !group.counted && !group.refs.length);
+  const real = groups.filter((group) => !passing(group));
+  const detailed = real.some((group) => !group.use && group.refs.length);
+  if (detailed && !limit) checkTotals(real, context);
+  for (const group of real) {
+    if (group.unknown) continue;
     const ids = [...new Set(group.refs.flat())];
     if (ids.length) {
       const joined = group.refs.length > 1 && !combination && group.joins.slice(1).every((join) => join !== "or") && group.joins.includes("and");
       // "Two attacks with its bite and claws" is one of each.
-      if (!group.use && joined && group.refs.length === group.n) slots.push(...group.refs.map((refs) => ({ n: 1, items: refs, attack: true })));
+      if (!group.use && joined && group.each) slots.push(...group.refs.map((refs) => ({ n: group.n, items: refs, attack: true })));
+      // So is "attacks with its bite and claws", but not "one attack with its bite and claws".
+      else if (!group.use && joined && (((group.verb || group.bare) && !group.counted) || group.refs.length === group.n)) slots.push(...group.refs.map((refs) => ({ n: 1, items: refs, attack: true })));
       else slots.push({ n: group.n, items: ids, attack: !group.use });
       continue;
     }
@@ -251,6 +318,20 @@ function toSlots(groups, limit, combination, context) {
     } else slots.push({ n: group.n, items: weapons, attack: true });
   }
   return slots;
+}
+
+/** "Makes three attacks: …" with parts that don't add up to three: something was missed, so say so. */
+function checkTotals(groups, context) {
+  let left = null; // no total stated yet
+  for (const group of groups.filter((entry) => !entry.use)) {
+    if (group.refs.length || group.unknown) {
+      if (left !== null) left -= group.each ? group.n * group.refs.length : group.n;
+    } else if (group.attack) {
+      if (left !== null) break;
+      left = group.n;
+    }
+  }
+  if (left) context.partial = true;
 }
 
 function anyWeapon(kind, items) {
