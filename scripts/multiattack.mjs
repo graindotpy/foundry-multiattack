@@ -166,7 +166,8 @@ function readSlots(text, context) {
       const ids = context.refs[token.ref];
       if (limit?.open) limit.ids.push(...ids);
       else {
-        if (!current) open({ n: 1 });
+        // No count before it: "flails about" names no attack, "a Flail attack" does.
+        if (!current) open({ n: 1, bare: true });
         // "uses X and Y" is one of each.
         if (current.use && current.refs.length && current.lastWord === "and") open({ n: 1, use: true });
         current.refs.push(ids);
@@ -224,7 +225,7 @@ function toSlots(groups, limit, combination, context) {
   const slots = [];
   const detailed = groups.some((group) => !group.use && group.refs.length);
   for (const group of groups) {
-    if (group.unknown) continue;
+    if (group.unknown || (group.bare && !group.attack)) continue;
     const ids = [...new Set(group.refs.flat())];
     if (ids.length) {
       const joined = group.refs.length > 1 && !combination && group.joins.slice(1).every((join) => join !== "or") && group.joins.includes("and");

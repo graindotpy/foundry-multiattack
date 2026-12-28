@@ -33,7 +33,7 @@ You get a whisper with:
 
 ### Marks on Argon's bar
 
-On its turn, the attacks its multiattack still allows glow green, with the number left in the corner. An attack that can replace another one has a dashed amber mark. An attack that's used up is dimmed. A button that opens a list is outlined when there's an allowed attack inside.
+On its turn, the attacks its multiattack still allows glow green, with the number left in the corner. An attack that can replace another one has an amber mark. An attack that's used up is dimmed. A button that opens a list is outlined when there's an allowed attack inside.
 
 - The numbers go down as you attack, from the bar or from the sheet.
 - When attacks share a count ("three attacks, using Greatsword or Longbow"), each shows the number left between them.

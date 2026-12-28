@@ -136,10 +136,10 @@ try {
       next: async () => { const n = game.messages.size; await game.combat.nextTurn(); await mp.wait(1500); return mp.cards(n); },
       goTo: async name => { let cards = []; for ( let i = 0; i < 8 && (!i || game.combat.combatant.name !== name); i++ ) cards = await mp.next(); return cards; },
       /** The marks on Argon's bar: { "Cleaver": "allowed 2" }, from its big buttons and lists. */
-      marks: () => {
+      marks: (reaction = false) => {
         const state = e => ["allowed", "swap", "spent"].find(s => e.classList.contains(`gsma-${s}`));
         const out = {};
-        for ( const b of ui.ARGON.itemButtons ) { const s = b.item && state(b.element); if ( s ) out[b.item.name] = `${s} ${b.element.querySelector(":scope > .gsma-badge")?.textContent.trim() ?? ""}`.trim(); }
+        for ( const b of [...ui.ARGON.itemButtons].filter(b => reaction === ui.ARGON.components.main.some(p => p.colorScheme === 3 && p.element.contains(b.element))) ) { const s = b.item && state(b.element); if ( s ) out[b.item.name] = `${s} ${b.element.querySelector(":scope > .gsma-badge")?.textContent.trim() ?? ""}`.trim(); }
         return out;
       },
       /** The same for the small squares by the portrait, by picture. */
@@ -191,7 +191,7 @@ try {
         feat("Vile Breath", "Constitution Saving Throw: DC 16, each creature in a 30-foot Cone.", "action", true),
         feat("Hook Pull", "The abomination pulls a creature.", "bonus")
       ]),
-      npc("MP Oddity", [feat("Multiattack", "The oddity flails about in ways nobody can count.", "action"), attack("Flail", "mace"), feat("Hop", "The oddity hops.")]),
+      npc("MP Oddity", [feat("Multiattack", "The oddity flails about in ways nobody can count.", "action"), attack("Flail", "target"), feat("Hop", "The oddity hops.")]),
       { name: "MP Hero", type: "character", img: "icons/svg/mystery-man.svg", system: { attributes: { hp: { value: 40, max: 40 } } }, prototypeToken: { name: "MP Hero", actorLink: true, disposition: 1 },
         items: [{ ...feat("Multiattack", "The hero makes two Claw attacks.", "action") }, attack("Claw", "sword")] }
     ]);
@@ -268,7 +268,7 @@ try {
   phase = "with Argon";
   await setModules(true);
   await run(async () => {
-    for ( const [k, v] of Object.entries({ styleOnboarding: true, hudStyle: "fantasy", barScale: 1, barAlign: "center" }) ) await game.settings.set("enhancedcombathud", k, v);
+    for ( const [k, v] of Object.entries({ styleOnboarding: true, targetPickerGuideShown: true, hudStyle: "fantasy", barScale: 1, barAlign: "center" }) ) await game.settings.set("enhancedcombathud", k, v);
     for ( const d of document.querySelectorAll("dialog.ech-onboarding") ) foundry.applications.instances.get(d.id)?.close();
     await game.scenes.getName("MP Scene").view();
   });
@@ -277,12 +277,21 @@ try {
   const fresh = await run(() => ({ big: mp.marks(), small: mp.squares() }));
   check("the small squares show what is allowed and how often", same(fresh.small, { sword: "allowed 2", anchor: "allowed 1", bones: "swap 3" }), JSON.stringify(fresh));
   check("so does the big attack button, and nothing else is marked", Object.keys(fresh.big).every(k => ["Cleaver", "Crush", "Throw Flesh"].includes(k)) && Object.keys(fresh.big).length > 0, JSON.stringify(fresh.big));
+  check("the reaction part of the bar isn't marked", !Object.keys(await run(() => mp.marks(true))).length);
   await shot("2-bar-start");
+  const closeUp = async name => {
+    const box = await run(() => { const r = ui.ARGON.element.querySelector(".ech-bar").getBoundingClientRect(); return { x: r.x - 10, y: r.y - 20, width: Math.min(r.width + 20, 700), height: r.height + 30 }; });
+    await page.screenshot({ path: join(SHOTS, `${name}.png`), clip: box });
+  };
+  await closeUp("2b-bar-start-close");
 
   phase = "a real click";
   // The way Adam attacks: click the attack on the bar, then the roll window's button.
   const clicked = await run(() => { const b = ui.ARGON.itemButtons.find(b => b.item?.name === "Cleaver" && b.element.offsetWidth); if ( b ) b.element.dataset.mpClick = 1; return !!b; });
   if ( clicked ) await page.click("[data-mp-click]");
+  // Argon asks for a target first.
+  await page.waitForTimeout(800);
+  await run(() => game.combat.combatants.find(c => c.name === "MP Hero").token.object.setTarget(true, { releaseOthers: true }));
   for ( let i = 0; i < 3; i++ ) {
     const dialog = page.locator("dialog.roll-configuration button[data-action='normal'], .application.roll-configuration button[data-action='normal'], .roll-configuration button[data-action='normal']").first();
     try { await dialog.waitFor({ timeout: 4000 }); await dialog.click(); await page.waitForTimeout(800); } catch { break; }
@@ -291,6 +300,16 @@ try {
   const one = await run(MOD => ({ small: mp.squares(), used: game.combat.flags[MOD]?.turn?.used, types: game.messages.contents.slice(-3).map(m => m.type) }), MOD);
   check("one attack from the bar, with its roll, counts once", clicked && same(one.small, { sword: "allowed 1", anchor: "allowed 1", bones: "swap 2" }), JSON.stringify(one));
   await shot("3-after-one-cleaver");
+  // The swap as the big button: pick the set it's in.
+  await run(async () => {
+    const squares = [...ui.ARGON.components.weaponSets.element.querySelectorAll(".set[data-slot]")];
+    squares.find(e => /bones/.test(e.style.backgroundImage))?.click(); await mp.wait(900);
+  });
+  await closeUp("3b-swap-as-big-button");
+  await run(async () => {
+    const squares = [...ui.ARGON.components.weaponSets.element.querySelectorAll(".set[data-slot]")];
+    squares.find(e => /sword/.test(e.style.backgroundImage))?.click(); await mp.wait(900);
+  });
 
   phase = "counting";
   const count = await run(async () => {
@@ -306,6 +325,7 @@ try {
   check("a swap takes one attack away, whichever it was", same(count.swapped, { sword: "allowed 1", anchor: "allowed 1", bones: "swap 1" }), JSON.stringify(count.swapped));
   check("after the last attack nothing is allowed", same(count.last, { sword: "spent", anchor: "spent", bones: "spent" }), JSON.stringify(count.last));
   await shot("4-bar-spent");
+  await closeUp("4b-bar-spent-close");
   // "Start count over" on the turn's card.
   await page.evaluate(() => { ui.sidebar.toggleExpanded(true); ui.sidebar.changeTab?.("chat", "primary"); });
   await page.locator('#chat [data-gsma="reset"], .chat-log [data-gsma="reset"]').last().click();
@@ -363,14 +383,14 @@ try {
     const cards = await mp.goTo("MP Oddity"); await mp.bind("MP Oddity");
     return { card: cards.find(c => c.kind === "turn")?.text, small: mp.squares(), flags: game.actors.getName("MP Oddity").flags["grainserver-monster-prompts"] };
   });
-  check("saved wording makes the card and the marks", /3 × Flail/.test(saved.card) && /Now, at the start of its turn.*Hop/.test(saved.card) && same(saved.small, { mace: "allowed 3" }), JSON.stringify(saved));
+  check("saved wording makes the card and the marks", /3 × Flail/.test(saved.card) && /Now, at the start of its turn.*Hop/.test(saved.card) && same(saved.small, { target: "allowed 3" }), JSON.stringify(saved));
   const cleared = await run(async MOD => { await game.modules.get(MOD).api.setWording(mp.actor("MP Oddity"), ""); return game.modules.get(MOD).api.read(mp.actor("MP Oddity")).multiattacks[0].status; }, MOD);
   check("clearing the wording goes back to the sheet", cleared === "unread", cleared);
   const menu = await run(async () => {
     const sheet = game.actors.getName("MP Oddity").sheet; await sheet.render({ force: true }); await mp.wait(800);
-    const labels = [...sheet._getHeaderControls?.() ?? []].map(c => c.label); await sheet.close();
+    const labels = [...sheet._headerControlButtons()].map(c => c.label); await sheet.close();
     const hero = game.actors.getName("MP Hero").sheet; await hero.render({ force: true }); await mp.wait(800);
-    const heroLabels = [...hero._getHeaderControls?.() ?? []].map(c => c.label); await hero.close();
+    const heroLabels = [...hero._headerControlButtons()].map(c => c.label); await hero.close();
     return { labels, heroLabels };
   });
   check("the sheet's menu opens it, for monsters only", menu.labels.includes("GSMA.Menu") && !menu.heroLabels.includes("GSMA.Menu"), JSON.stringify(menu));

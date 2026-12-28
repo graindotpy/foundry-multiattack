@@ -4,6 +4,8 @@
  */
 import { MOD, L, allowance } from "./model.mjs";
 
+/** Argon's color numbers for bonus actions and reactions. */
+const OTHER_SCHEMES = new Set([1, 3]);
 const CLASSES = ["gsma-allowed", "gsma-swap", "gsma-spent"];
 const flat = (buttons) => (buttons ?? []).flatMap((button) => (button?.button1 || button?.button2 ? [button.button1, button.button2] : [button])).filter(Boolean);
 
@@ -34,7 +36,12 @@ async function draw() {
   const allowed = game.user.isGM && actor && game.settings.get(MOD, "highlight") ? allowance(actor) : null;
   const look = (item) => (allowed && item?.system ? allowed.find(item) : null);
 
-  for (const button of bar.itemButtons ?? []) mark(button.element, look(button.item));
+  // The reaction and bonus action parts of the bar repeat the attacks, but a multiattack is made with the action.
+  const elsewhere = (bar.components?.main ?? []).filter((panel) => OTHER_SCHEMES.has(panel.colorScheme))
+    .flatMap((panel) => [panel.element, ...flat(panel._buttons).map((button) => button.panel?.element)]).filter(Boolean);
+  for (const button of bar.itemButtons ?? []) {
+    mark(button.element, elsewhere.some((part) => part.contains(button.element)) ? null : look(button.item));
+  }
 
   const sets = bar.components?.weaponSets;
   if (sets?.element) {

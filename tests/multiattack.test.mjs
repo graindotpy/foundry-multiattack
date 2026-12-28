@@ -96,6 +96,7 @@ test("links to items count as their names", () => {
 
 test("what can't be read says so", () => {
   assert.equal(read("The swarm does something odd.", "Bite").status, "unread");
+  assert.equal(read("The oddity flails about in ways nobody can count.", "Flail").status, "unread"); // a verb, not an attack
   const plan = read("The beast makes two Bite attacks and one Tentacle attack.", "Bite");
   assert.equal(plan.status, "partial");
   assert.deepEqual(plan.unmatched, ["tentacle"]);
