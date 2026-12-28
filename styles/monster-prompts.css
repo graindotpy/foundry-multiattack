@@ -1,0 +1,53 @@
+/* ---- Whispers ---- */
+.gsma-card { display: flex; flex-direction: column; gap: 6px; border-left: 4px solid #2f8f6b; padding: 2px 0 2px 8px; }
+.gsma-card.gsma-event { border-left-color: #b3541e; }
+.gsma-card :is(h3, h4, p, ul) { margin: 0; border: none; }
+.gsma-card h3 { font-size: 1em; font-weight: bold; color: inherit; }
+.gsma-card h3.gsma-title { font-size: 1.25em; }
+.gsma-card h4 { font-size: 1.05em; font-weight: bold; }
+.gsma-card section { display: flex; flex-direction: column; gap: 4px; }
+.gsma-card .gsma-plan { padding-left: 18px; font-size: 1.1em; }
+.gsma-card .gsma-wording { font-style: italic; opacity: .85; }
+.gsma-card .gsma-text > :first-child { margin-top: 0; }
+.gsma-card .gsma-text > :last-child { margin-bottom: 0; }
+.gsma-card .gsma-uses { font-weight: normal; font-size: .85em; opacity: .8; }
+.gsma-card details > summary { cursor: pointer; font-weight: bold; }
+.gsma-card details[open] > summary { margin-bottom: 4px; }
+.gsma-card .gsma-reason { opacity: .9; }
+.gsma-card footer { display: flex; flex-wrap: wrap; gap: 4px; }
+.gsma-card .gsma-button { width: auto; min-height: 0; height: auto; padding: 2px 8px; font-size: .9em; line-height: 1.5; margin-top: 4px; }
+.gsma-warning { color: #b3541e; }
+
+/* ---- Marks on Argon's bar ---- */
+.gsma-anchor { position: relative; }
+.gsma-allowed, .gsma-swap, .gsma-inside { outline: 2px solid #35d19a !important; outline-offset: -2px; box-shadow: 0 0 10px 2px #35d19acc !important; }
+.gsma-swap { outline-style: dashed !important; outline-color: #f2b33d !important; box-shadow: 0 0 8px 1px #f2b33d99 !important; }
+.gsma-inside { outline-width: 1px !important; }
+.gsma-spent { opacity: .45; }
+.gsma-badge {
+  position: absolute; top: 0; left: 0; z-index: 5; pointer-events: none;
+  min-width: 1.3em; padding: 0 .3em; border-radius: 0 0 .4em 0;
+  background: #14503a; color: #fff; font: bold 13px/1.35 var(--font-primary, sans-serif); text-align: center; text-shadow: none;
+}
+.gsma-swap > .gsma-badge { background: #7a4d00; }
+.gsma-badge > i { font-size: .75em; margin-right: .2em; color: #fff; }
+.gsma-badge { white-space: nowrap; }
+
+/* The squares by the portrait are only 20 pixels wide: a plain number in the corner, and the color says the rest. Argon
+   dims the sets that aren't picked, which would look like a used-up attack. */
+.weapon-sets .set:is(.gsma-allowed, .gsma-swap) { filter: none !important; outline-style: solid !important; outline-offset: -1px; box-shadow: none !important; }
+.weapon-sets .set.gsma-spent { filter: grayscale(1) brightness(.5) !important; opacity: .5; }
+.weapon-sets .set > .gsma-badge { top: auto; left: auto; right: -2px; bottom: -2px; min-width: 9px; padding: 0 2px; border-radius: 3px; font-size: 10px; line-height: 11px; }
+.weapon-sets .set > .gsma-badge > i { display: none; }
+
+/* ---- The window ---- */
+.gsma-editor .gsma-editor-body { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; }
+.gsma-editor .gsma-preview-box { padding: 6px 8px; border-left: 4px solid #2f8f6b; }
+.gsma-editor .gsma-preview ul { margin: 2px 0; padding-left: 18px; }
+.gsma-editor .gsma-preview p { margin: 2px 0; }
+.gsma-editor .gsma-off-row { flex-wrap: nowrap; }
+.gsma-editor .gsma-off-row label { flex: 1; }
+.gsma-editor .gsma-off-row .form-fields { flex: 0 0 auto; width: auto; }
+.gsma-editor .gsma-feature-row label { display: flex; align-items: center; gap: 6px; }
+.gsma-editor .gsma-feature-row img { width: 24px; height: 24px; border: none; object-fit: cover; }
+.gsma-editor .gsma-feature-row input[type="number"] { flex: 0 0 60px; }
