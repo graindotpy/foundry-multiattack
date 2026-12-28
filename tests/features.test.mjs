@@ -7,11 +7,27 @@ const when = (description, creature = "Abomination", extra = {}) => classify({ n
 
 test("auras: whose turn is it?", () => {
   const corpse = classify({ name: "Reeking Corpse", description: "<p>The abomination emits an aura of toxic rot in a 20-foot @variantrule[Emanation|XPHB]{Emanation}. Constitution Saving Throw: DC 16, any creature that starts its turn in the Emanation. Failure: 14 ([[/damage 4d6 type=poison]]) damage.</p>", activations: [""] }, "Abomination");
-  assert.deepEqual(corpse, { when: ["nearStart"], range: 20 });
+  assert.deepEqual(corpse, { when: ["nearStart"], range: 20, whom: "all" });
   assert.equal(when("At the end of each of Lana'thel's turns, each creature in a 20-foot Emanation originating from her takes 9 (2d8) damage.", "Blood-Queen Lana'thel"), "turnEnd");
   assert.equal(when("At the start of each of the balor's turns, each creature within 5 feet of it takes 10 (3d6) fire damage. A creature that touches the balor or hits it with a melee attack takes 10 damage.", "Balor"), "turnStart hurt");
   assert.equal(when("At the start of Rotface's first turn, the pool is 10 feet wide. At the start of each of Rotface's subsequent turns, it grows.", "Rotface"), "turnStart");
   assert.equal(when("Constitution Saving Throw: DC 10, any creature (other than a ghast) that starts its turn in a 5-foot Emanation originating from the ghast.", "Ghast"), "nearStart");
+});
+
+test("auras: whose side is it?", () => {
+  const whom = (description) => { const read = classify({ name: "Test", description }, "Abomination"); assert.match(read.when.join(), /near/, description); return read.whom; };
+  for (const text of ["Any creature that starts its turn within 10 feet of the abomination takes 5 damage.",
+    "Each creature that ends its turn in the Emanation takes 5 damage.",
+    "Any creature other than an undead that starts its turn within 10 feet takes 5 damage.",
+    "At the start of each creature's turn, it takes 5 damage.",
+    "Any creature that starts its turn within 10 feet of the abomination takes 5 damage. Its allies regain 5 Hit Points."]) assert.equal(whom(text), "all", text);
+  for (const text of ["Any enemy that starts its turn within 10 feet of the abomination takes 5 damage.",
+    "Each hostile creature that ends its turn within 10 feet takes 5 damage.",
+    "Any creature hostile to the abomination that starts its turn within 10 feet takes 5 damage.",
+    "Any creature other than its allies that starts its turn within 10 feet takes 5 damage.",
+    "At the start of each enemy's turn, it takes 5 damage."]) assert.equal(whom(text), "enemies", text);
+  assert.equal(whom("Each ally that starts its turn within 10 feet of the abomination regains 5 Hit Points."), "allies");
+  assert.equal(whom("Any enemy that starts its turn within 10 feet takes 5 damage. Any creature that ends its turn there is Poisoned."), "all");
 });
 
 test("a target's own turns are not the creature's", () => {

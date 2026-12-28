@@ -8,7 +8,7 @@ import { refresh, watchArgon } from "./argon.mjs";
 import { eventCard, turnCard, whisper } from "./cards.mjs";
 import { openEditor, save } from "./editor.mjs";
 import { MOD, baseActor, castersOf, combatOf, featuresOf, isMonster, matchOf, multiattacksOf, plannedIds, usedThisTurn } from "./model.mjs";
-import { addUse, countUse, feetBetween, footprint, groupNotes, hurtMoments } from "./rules.mjs";
+import { addUse, concerns, countUse, feetBetween, footprint, groupNotes, hurtMoments } from "./rules.mjs";
 
 const SETTINGS = ["multiattack", "highlight", "turns", "events"];
 const isActiveGM = () => game.user === game.users.activeGM;
@@ -84,9 +84,9 @@ async function onTurn(combat, { ended, started, round }) {
 }
 
 /** The creature's features for these moments, as notes. What ICC Automation rolls by itself is left to it. */
-function notesFor(actor, moments, { name, other = null, inRange = () => true }) {
+function notesFor(actor, moments, { name, other = null, applies = () => true }) {
   return featuresOf(actor).filter((feature) => !feature.automated).flatMap((feature) => moments
-    .filter((moment) => feature.when.includes(moment) && inRange(feature.range))
+    .filter((moment) => feature.when.includes(moment) && applies(feature))
     .map((moment) => ({ moment, name, other, item: feature.item, itemId: feature.item.id, actorKey: baseActor(actor).id })));
 }
 
@@ -95,9 +95,9 @@ function nearNotes(combat, mover, moment) {
   if (!isUp(mover)) return [];
   return combat.combatants.contents.flatMap((holder) => {
     if (holder === mover || !isUp(holder) || !isMonster(holder.actor)) return [];
-    // Its own side usually isn't meant, or is immune.
-    if (holder.token?.disposition === mover.token?.disposition) return [];
-    return notesFor(holder.actor, [moment], { name: holder.name, other: mover.name, inRange: (range) => within(holder.token, mover.token, range) });
+    // "Any creature" is its own side too: the GM decides who is really affected.
+    const sameSide = holder.token?.disposition === mover.token?.disposition;
+    return notesFor(holder.actor, [moment], { name: holder.name, other: mover.name, applies: ({ range, whom }) => concerns(whom, sameSide) && within(holder.token, mover.token, range) });
   });
 }
 

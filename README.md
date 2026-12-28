@@ -24,7 +24,8 @@ without it there are whispers but no marks. The module's id is `grainserver-mons
   these items", and swaps. `remainingOf` works out what is left after the attacks made so far, keeping every reading
   that still fits.
 - `scripts/features.mjs` decides from a feature's wording when it matters (start or end of its turn, another creature's
-  turn nearby, being hurt, dying, saving throws, every turn, or once).
+  turn nearby, being hurt, dying, saving throws, every turn, or once), and whether a nearby creature's turn counts for
+  everyone, enemies only or allies only.
 - `scripts/rules.mjs` holds the other decisions: what counts as an attack, distances, grouping.
 
 These four use no Foundry globals and are covered by the unit tests. `model.mjs` reads actors, `cards.mjs` builds the

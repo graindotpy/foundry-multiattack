@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { addUse, countNames, countUse, feetBetween, footprint, groupNotes, hurtMoments, momentsOf, plannedId, standing, tally } from "../scripts/rules.mjs";
+import { addUse, concerns, countNames, countUse, feetBetween, footprint, groupNotes, hurtMoments, momentsOf, plannedId, standing, tally } from "../scripts/rules.mjs";
 import { MOMENTS } from "../scripts/features.mjs";
 
 test("a card and the roll made from it are one attack", () => {
@@ -90,9 +90,14 @@ test("copies of one creature share a note", () => {
 
 test("the GM's choice wins over the text", () => {
   const read = { when: ["hurt"], range: 10 };
-  assert.deepEqual(momentsOf(read, null), { when: ["hurt"], range: 10 });
-  assert.deepEqual(momentsOf(read, { when: "auto", range: 30 }), { when: ["hurt"], range: 30 });
-  assert.deepEqual(momentsOf(read, { when: "never" }), { when: ["never"], range: 10 });
+  assert.deepEqual(momentsOf(read, null), { when: ["hurt"], range: 10, whom: "all" });
+  assert.deepEqual(momentsOf(read, { when: "auto", range: 30 }), { when: ["hurt"], range: 30, whom: "all" });
+  assert.deepEqual(momentsOf(read, { when: "never" }), { when: ["never"], range: 10, whom: "all" });
+});
+
+test("whose turn an aura is about", () => {
+  assert.deepEqual(["all", "enemies", "allies"].map((whom) => [concerns(whom, true), concerns(whom, false)]), [[true, true], [false, true], [true, false]]);
+  assert.equal(momentsOf({ when: ["nearStart"], range: 10, whom: "enemies" }, { range: 30 }).whom, "enemies");
 });
 
 test("every text the module asks for exists, and none is left over", () => {
