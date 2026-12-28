@@ -107,6 +107,7 @@ test("attacks twice with one, once with another: each count goes with the attack
     "It attacks twice with a Glaive and once with a Bite.": "2 Glaive, 1 Bite",
     "It strikes twice with its Glaive.": "2 Glaive",
     "It attacks with its Bite and Claw.": "1 Bite, 1 Claw",
+    "It makes one attack with its Bite and Claw.": "1 Bite/Claw",
     "It makes one attack with each of its Claw and Bite.": "1 Claw, 1 Bite",
     "It attacks twice with its Claw or Bite.": "2 Claw/Bite",
     "It can attack twice with its Claw or once with its Longbow.": "2 Claw | 1 Longbow",
@@ -130,6 +131,9 @@ test("attacks twice with one, once with another: each count goes with the attack
 test("only once with one of them limits that one", () => {
   const plan = read("It attacks three times, but only once with its Bite.", "Claw", "Bite");
   assert.deepEqual(left(plan), { Claw: 3, Bite: 1 });
+  const roar = read("It attacks three times, but only once with its Bite, and uses Roar.", "Claw", "Bite", "*Roar");
+  assert.deepEqual(left(roar), { Claw: 3, Bite: 1, Roar: 1 });
+  assert.deepEqual(left(roar, "Roar"), { Claw: 3, Bite: 1 });
 });
 
 test("three attacks instead of two is another way, not a swap", () => {
@@ -142,6 +146,16 @@ test("three attacks instead of two is another way, not a swap", () => {
   assert.equal(show(read("She makes two Claw attacks and one Bite attack. While Bloodied, she makes three Claw attacks instead of two.", "Claw", "Bite")),
     "2 Claw, 1 Bite | 3 Claw?, 1 Bite");
   // Still swaps.
+  for (const text of ["one Bite attack instead of one attack", "one Bite attack instead of one"]) {
+    const swap = read(`She makes two Claw attacks. She can make ${text}.`, "Claw", "Bite");
+    assert.equal(show(swap), "2 Claw", text);
+    assert.deepEqual(swap.swaps, [{ max: 1, items: ["Bite"], for: null }], text);
+  }
+  assert.equal(read("She makes two Claw attacks. She can make two Bite attacks instead of one.", "Claw", "Bite").status, "partial");
+  // Two clauses in one sentence: not two Claws and a Spit on top.
+  for (const text of ["It makes two Claw attacks, and it can use Spit instead of one attack.", "It makes two Claw attacks and can use Spit instead of one attack."]) {
+    assert.notEqual(read(text, "Claw", "*Spit").status, "read", text);
+  }
   assert.equal(read("She makes two Claw attacks. She can use Spit instead of one attack.", "Claw", "*Spit").swaps.length, 1);
   assert.equal(read("She makes two Claw attacks. She can make a Bite attack instead of one Claw attack.", "Claw", "Bite").swaps.length, 1);
 });

@@ -40,7 +40,12 @@ export function readMultiattack(html, items) {
       // "While bloodied, it makes three Claw attacks instead": not on top of the others. "Instead of" was read as a swap.
       || /\binstead\b/.test(main);
     if (!options.length) options = ways;
-    else if (insteadOf) options.push(...options.flatMap((option) => ways.map((way) => recount(option, way, insteadOf))));
+    else if (insteadOf) {
+      // "Two Bite attacks instead of one" after two Claws: which attacks it is about is anyone's guess.
+      const before = new Set(options.flat().flatMap((slot) => slot.items));
+      if (!ways.flat().some((slot) => slot.items.some((id) => before.has(id)))) context.partial = true;
+      options.push(...options.flatMap((option) => ways.map((way) => recount(option, way, insteadOf))));
+    }
     else if (startsAnother) options.push(...ways);
     else options = options.flatMap((option) => ways.map((way) => [...option, ...way]));
   }
@@ -50,6 +55,13 @@ export function readMultiattack(html, items) {
 }
 
 const refsIn = (text, { refs }) => [...new Set([...text.matchAll(/§(\d+)§/g)].flatMap((match) => refs[match[1]]))];
+
+/**
+ * "It makes three Claw attacks instead of two": more of the same, where "one Bite attack instead of one attack" is a
+ * swap. The two counts have to belong together, with no other count or verb between them.
+ */
+const RAISED = new RegExp(`^(.*\\b(?:makes?|attacks?|strikes?) (${COUNT})\\b(?:(?!(?<!§)\\b(?:uses?|casts?|makes?|can|${COUNT})\\b)[^,])*?),?\\s*\\binstead of `
+  + `(?:the |its |his |her |their )?(?:usual |normal )?(${COUNT})(?: times?| attacks?)?$`);
 
 /** "It can replace one attack with X", "It can use X in place of one attack", "each of which it can replace with X". */
 function readSwap(sentence, context) {
@@ -68,9 +80,8 @@ function readSwap(sentence, context) {
     const swap = { max: each ? null : howMany(split[1]), items, for: target.length ? target : null };
     return { main: before.replace(/,?\s*\b(each|any|either) of which\b.*$/, ""), swap };
   }
-  // "It makes three Claw attacks instead of two" changes a count: nothing is replaced with something else.
-  const raised = new RegExp(`^(.*\\b(?:makes? ${NUMBER}|(?:attacks?|strikes?) ${COUNT})\\b.*?),?\\s*\\binstead of (?:the |its |his |her |their )?(?:usual |normal )?(${COUNT})(?: times?| attacks?)?$`).exec(sentence);
-  if (raised) return { main: raised[1], insteadOf: toNumber(raised[2]) };
+  const raised = RAISED.exec(sentence);
+  if (raised && toNumber(raised[2]) > toNumber(raised[3])) return { main: raised[1], insteadOf: toNumber(raised[3]) };
   const place = /^(.*?)\b(?:in place|instead) of\b(.*)$/.exec(sentence);
   if (place) {
     const items = refsIn(place[1], context);
@@ -194,6 +205,8 @@ function readSlots(text, context) {
     const previous = last;
     const rest = text.slice(index + raw.length);
     last = raw;
+    // "Only once with its Bite, and uses Roar": what follows with a count or a verb of its own isn't limited.
+    if (limit?.open && limit.ids.length && (token.use || token.times || token.number)) limit.open = false;
     if (token.ref !== undefined) {
       words = [];
       named = false;
@@ -285,8 +298,8 @@ function toSlots(groups, limit, combination, context) {
       const joined = group.refs.length > 1 && !combination && group.joins.slice(1).every((join) => join !== "or") && group.joins.includes("and");
       // "Two attacks with its bite and claws" is one of each.
       if (!group.use && joined && group.each) slots.push(...group.refs.map((refs) => ({ n: group.n, items: refs, attack: true })));
-      // So is "attacks with its bite and claws", or once with them.
-      else if (!group.use && joined && (group.n === 1 || group.refs.length === group.n)) slots.push(...group.refs.map((refs) => ({ n: 1, items: refs, attack: true })));
+      // So is "attacks with its bite and claws", but not "one attack with its bite and claws".
+      else if (!group.use && joined && (((group.verb || group.bare) && !group.counted) || group.refs.length === group.n)) slots.push(...group.refs.map((refs) => ({ n: 1, items: refs, attack: true })));
       else slots.push({ n: group.n, items: ids, attack: !group.use });
       continue;
     }
